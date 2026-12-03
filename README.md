@@ -23,7 +23,8 @@ Prebuilt downloads are attached to [GitHub Releases](https://github.com/acbranda
 |---|---|---|---|
 | macOS | Apple Silicon (arm64) | [TelemetryVibe-0.1.0-macos-arm64.zip](https://github.com/acbrandao/TelemetryVibe/releases/download/v0.1.0/TelemetryVibe-0.1.0-macos-arm64.zip) | Ad-hoc signed: right-click → **Open** the first time. Requires FFmpeg (`brew install ffmpeg`). |
 | macOS | Intel (x86_64) | Not yet available | Build with `UNIVERSAL=1 scripts/bundle_macos.sh` |
-| Windows | x64 / ARM64 | Not yet available | Build with `scripts\build_windows.ps1` |
+| Windows | x64 (Intel/AMD) | [TelemetryVibe-x64.exe](https://github.com/acbrandao/TelemetryVibe/releases/latest/download/TelemetryVibe-x64.exe) | Portable exe, no installer. SmartScreen may warn the first time: **More info → Run anyway**. Requires FFmpeg (`winget install Gyan.FFmpeg`) on PATH, next to the exe, or set in Settings. |
+| Windows | ARM64 (Snapdragon) | [TelemetryVibe-arm64.exe](https://github.com/acbrandao/TelemetryVibe/releases/latest/download/TelemetryVibe-arm64.exe) | Same as x64. Build yourself with `scripts\build_windows.ps1`. |
 | Linux | x86_64 | Not yet available | See [platforms.md](platforms.md) |
 
 ## Screenshots
