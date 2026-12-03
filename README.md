@@ -14,6 +14,8 @@ FFmpeg  was chosen for the video injestion and rendering because reads almost an
 hardware encoders (VideoToolbox, NVENC, QSV, AMF). It can overlay the gauges and encode the output in a
 single pass, so the original audio and quality are preserved. Running it as a separate process means the
 app doesn't need to bundle or link codec libraries, and you can switch to any FFmpeg build.
+If FFmpeg isn't installed, the app offers to download a build into its own data folder
+(no admin rights, nothing installed system-wide), and any video you opened is loaded once it's ready.
 
 ## Binaries
 
@@ -21,9 +23,9 @@ Prebuilt downloads are attached to [GitHub Releases](https://github.com/acbranda
 
 | Platform | Architecture | Download | Notes |
 |---|---|---|---|
-| macOS | Apple Silicon (arm64) | [TelemetryVibe-0.1.0-macos-arm64.zip](https://github.com/acbrandao/TelemetryVibe/releases/download/v0.1.0/TelemetryVibe-0.1.0-macos-arm64.zip) | Ad-hoc signed: right-click → **Open** the first time. Requires FFmpeg (`brew install ffmpeg`). |
+| macOS | Apple Silicon (arm64) | [TelemetryVibe-0.1.0-macos-arm64.zip](https://github.com/acbrandao/TelemetryVibe/releases/download/v0.1.0/TelemetryVibe-0.1.0-macos-arm64.zip) | Ad-hoc signed: right-click → **Open** the first time. Needs FFmpeg: if it isn't installed, the app offers a one-click download. |
 | macOS | Intel (x86_64) | Not yet available | Build with `UNIVERSAL=1 scripts/bundle_macos.sh` |
-| Windows | x64 (Intel/AMD) | [TelemetryVibe-x64.exe](https://github.com/acbrandao/TelemetryVibe/releases/latest/download/TelemetryVibe-x64.exe) | Portable exe, no installer. SmartScreen may warn the first time: **More info → Run anyway**. Requires FFmpeg (`winget install Gyan.FFmpeg`) on PATH, next to the exe, or set in Settings. |
+| Windows | x64 (Intel/AMD) | [TelemetryVibe-x64.exe](https://github.com/acbrandao/TelemetryVibe/releases/latest/download/TelemetryVibe-x64.exe) | Portable exe, no installer. SmartScreen may warn the first time: **More info → Run anyway**. Needs FFmpeg: if it isn't installed, the app offers a one-click download on first launch. |
 | Windows | ARM64 (Snapdragon) | [TelemetryVibe-arm64.exe](https://github.com/acbrandao/TelemetryVibe/releases/latest/download/TelemetryVibe-arm64.exe) | Same as x64. Build yourself with `scripts\build_windows.ps1`. |
 | Linux | x86_64 | Not yet available | See [platforms.md](platforms.md) |
 

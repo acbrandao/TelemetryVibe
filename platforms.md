@@ -14,7 +14,8 @@ Every platform needs the same three things:
 1. **A C/C++ toolchain** (Xcode Command Line Tools, Visual Studio Build Tools, or gcc).
 2. **Rust**, stable 1.88 or newer, installed with [rustup](https://rustup.rs).
 3. **FFmpeg** (`ffmpeg` and `ffprobe`). The app runs them to read and write video. It finds them on
-   your `PATH`, next to the app, or wherever you point **Settings → FFmpeg**.
+   your `PATH`, next to the app, or wherever you point **Settings → FFmpeg**. If none is found, the
+   app offers a one-click download into its own data folder.
 
 The first build takes a few minutes. Later builds are much faster.
 
@@ -208,7 +209,7 @@ cargo test --release
 | Rust errors about `edition2024` or `let` chains | Your Rust is too old. Run `rustup update stable`. |
 | `linker 'link.exe' not found` (Windows) | The C++ build tools are missing. Re-run the setup script or install **Desktop development with C++**. |
 | `linker 'cc' not found` (Linux) | Install `build-essential` (apt), `gcc` (dnf) or `base-devel` (pacman). |
-| App says FFmpeg wasn't found | Install FFmpeg, or set its folder in **Settings → FFmpeg**. Run `ffmpeg -version` to check that it's on your `PATH`. |
+| App says FFmpeg wasn't found | Click **Download FFmpeg** in the prompt (or **Settings → FFmpeg**), install FFmpeg yourself, or set its folder in **Settings → FFmpeg**. Run `ffmpeg -version` to check that it's on your `PATH`. |
 | macOS says the app "can't be opened" | Right-click the app, choose **Open**, then confirm. Local builds are signed ad hoc, not notarized. |
 | Windows SmartScreen warning | Click **More info → Run anyway**. Local builds aren't code-signed. |
 

@@ -173,7 +173,7 @@ impl FfmpegInfo {
 
 #[derive(Debug, thiserror::Error)]
 pub enum FfmpegError {
-    #[error("FFmpeg was not found. Install FFmpeg or set its location in Settings.")]
+    #[error("FFmpeg was not found. Download it from Settings, install it yourself, or set its location.")]
     NotFound,
     #[error("FFmpeg could not be started: {0}")]
     Launch(String),
@@ -192,7 +192,7 @@ pub fn command(program: &Path) -> Command {
     cmd
 }
 
-fn exe(name: &str) -> String {
+pub(crate) fn exe(name: &str) -> String {
     if cfg!(windows) {
         format!("{name}.exe")
     } else {
@@ -200,7 +200,7 @@ fn exe(name: &str) -> String {
     }
 }
 
-fn runs(path: &Path) -> bool {
+pub(crate) fn runs(path: &Path) -> bool {
     command(path)
         .arg("-version")
         .stdout(Stdio::null())
@@ -230,6 +230,10 @@ pub fn locate(custom: Option<&Path>) -> Option<(PathBuf, PathBuf)> {
     }
     if let Some(path) = std::env::var_os("PATH") {
         candidates.extend(std::env::split_paths(&path));
+    }
+    // The copy the app downloads when FFmpeg is missing.
+    if let Some(dir) = super::ffmpeg_install::install_dir() {
+        candidates.push(dir);
     }
     for extra in [
         "/opt/homebrew/bin",

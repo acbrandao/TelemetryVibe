@@ -68,6 +68,7 @@ pub fn layout(app: &mut GaugeApp, ui: &mut egui::Ui) {
     render_panel::queue_window(app, &ctx);
     settings::window(app, &ctx);
     settings::ffmpeg_window(app, &ctx);
+    settings::ffmpeg_missing_dialog(app, &ctx);
     settings::shortcuts_window(app, &ctx);
     settings::about_window(app, &ctx);
     dialogs(app, &ctx);
@@ -415,6 +416,20 @@ fn status_bar(app: &mut GaugeApp, ui: &mut egui::Ui) {
         .show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 14.0;
+                if let Some(inst) = &app.ffmpeg_install {
+                    use crate::video::ffmpeg_install::Progress;
+                    let text = match inst.progress {
+                        Progress::Downloading { done, total } if total > 0 => {
+                            format!("Downloading FFmpeg… {}%", done * 100 / total)
+                        }
+                        Progress::Downloading { .. } => "Downloading FFmpeg…".to_string(),
+                        Progress::Extracting | Progress::Verifying => "Installing FFmpeg…".to_string(),
+                    };
+                    ui.spinner();
+                    if ui.link(RichText::new(text).small()).clicked() {
+                        app.ui.show_ffmpeg_missing = true;
+                    }
+                } else {
                 match (&app.ffmpeg, &app.ffmpeg_error, app.ffmpeg_detecting) {
                     (_, _, true) => {
                         ui.spinner();
@@ -428,15 +443,16 @@ fn status_bar(app: &mut GaugeApp, ui: &mut egui::Ui) {
                     (None, Some(_), _)
                         if ui
                             .link(
-                                RichText::new("⚠ FFmpeg not found — click to configure")
+                                RichText::new("⚠ FFmpeg not found — click to install")
                                     .color(theme::WARN)
                                     .small(),
                             )
                             .clicked() =>
                     {
-                        app.ui.show_settings = true;
+                        app.ui.show_ffmpeg_missing = true;
                     }
                     _ => {}
+                }
                 }
                 if app.loading_video.is_some() {
                     ui.spinner();

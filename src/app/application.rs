@@ -29,12 +29,15 @@ use crate::utils::paths::AppPaths;
 use crate::video::decoder::{DecoderConfig, VideoEngine, VideoFrame, preview_size};
 use crate::video::encoder::TimeRange;
 use crate::video::ffmpeg::{self, FfmpegInfo};
+use crate::video::ffmpeg_install;
 use crate::video::thumbnails::{self, Thumbnail};
 use crate::video::{VideoInfo, probe, proxy};
 
 /// Results from background work.
 pub enum BgEvent {
     Ffmpeg(Result<FfmpegInfo, String>),
+    FfmpegInstallProgress(ffmpeg_install::Progress),
+    FfmpegInstalled(Result<PathBuf, String>),
     VideoProbed(PathBuf, Result<VideoInfo, String>),
     TrackLoaded(PathBuf, Result<Box<Track>, String>),
     Thumb(u64, Thumbnail),
@@ -54,6 +57,12 @@ pub struct Toast {
     pub kind: ToastKind,
     pub text: String,
     pub until: Instant,
+}
+
+/// An FFmpeg download in progress.
+pub struct FfmpegInstall {
+    pub progress: ffmpeg_install::Progress,
+    pub cancel: Arc<AtomicBool>,
 }
 
 #[derive(Default)]
@@ -92,6 +101,12 @@ pub struct UiState {
     pub show_queue: bool,
     pub show_settings: bool,
     pub show_ffmpeg_info: bool,
+    /// The "FFmpeg is needed" prompt.
+    pub show_ffmpeg_missing: bool,
+    /// The prompt has been shown automatically this session (don't nag again).
+    pub ffmpeg_prompted: bool,
+    /// Error from the last failed FFmpeg download, shown in the prompt.
+    pub ffmpeg_install_error: Option<String>,
     pub show_shortcuts: bool,
     pub show_about: bool,
     pub toasts: Vec<Toast>,
@@ -124,6 +139,9 @@ pub struct GaugeApp {
     pub(crate) ffmpeg: Option<Arc<FfmpegInfo>>,
     pub(crate) ffmpeg_error: Option<String>,
     pub(crate) ffmpeg_detecting: bool,
+    pub(crate) ffmpeg_install: Option<FfmpegInstall>,
+    /// A video the user opened before FFmpeg was ready; imported once it is.
+    pub(crate) pending_video: Option<PathBuf>,
     pub(crate) engine: VideoEngine,
     pub(crate) queue: RenderQueue,
     pub(crate) bg_tx: Sender<BgEvent>,
@@ -184,6 +202,8 @@ impl GaugeApp {
             ffmpeg: None,
             ffmpeg_error: None,
             ffmpeg_detecting: false,
+            ffmpeg_install: None,
+            pending_video: None,
             engine,
             queue,
             bg_tx,
@@ -257,11 +277,46 @@ impl GaugeApp {
         });
     }
 
+    /// Downloads FFmpeg into the app's data folder in the background, then re-detects.
+    pub fn install_ffmpeg(&mut self) {
+        if self.ffmpeg_install.is_some() {
+            return;
+        }
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.ui.ffmpeg_install_error = None;
+        self.ffmpeg_install = Some(FfmpegInstall {
+            progress: ffmpeg_install::Progress::Downloading { done: 0, total: 0 },
+            cancel: cancel.clone(),
+        });
+        let tx = self.bg_tx.clone();
+        let ctx = self.egui_ctx.clone();
+        std::thread::spawn(move || {
+            let r = ffmpeg_install::install(&cancel, |p| {
+                let _ = tx.send(BgEvent::FfmpegInstallProgress(p));
+                ctx.request_repaint();
+            });
+            let _ = tx.send(BgEvent::FfmpegInstalled(r));
+            ctx.request_repaint();
+        });
+    }
+
+    pub fn cancel_ffmpeg_install(&mut self) {
+        if let Some(i) = &self.ffmpeg_install {
+            i.cancel.store(true, Ordering::Relaxed);
+        }
+    }
+
     // ------------------------------------------------------------------ media import
 
     pub fn import_video(&mut self, path: PathBuf) {
         let Some(ff) = self.ffmpeg.clone() else {
-            self.toast(ToastKind::Error, "FFmpeg is required to import video. Install FFmpeg or set its location in Settings.");
+            // Open it as soon as FFmpeg is ready instead of making the user drop it again.
+            self.pending_video = Some(path);
+            if self.ffmpeg_install.is_some() || self.ffmpeg_detecting {
+                self.toast(ToastKind::Info, "The video will open as soon as FFmpeg is ready.");
+            } else {
+                self.ui.show_ffmpeg_missing = true;
+            }
             return;
         };
         self.loading_video = Some(path.clone());
@@ -1187,6 +1242,10 @@ impl GaugeApp {
                         Ok(info) => {
                             self.ffmpeg_error = None;
                             self.ffmpeg = Some(Arc::new(info));
+                            self.ui.show_ffmpeg_missing = false;
+                            if let Some(p) = self.pending_video.take() {
+                                self.import_video(p);
+                            }
                             // A video from an opened project may be waiting for FFmpeg.
                             if self.state.video.is_none()
                                 && self.loading_video.is_none()
@@ -1202,7 +1261,38 @@ impl GaugeApp {
                         Err(e) => {
                             self.ffmpeg = None;
                             self.ffmpeg_error = Some(e.clone());
-                            self.toast(ToastKind::Error, e);
+                            if self.ffmpeg_install.is_some() {
+                                // Detection raced a download in progress; its result re-detects.
+                            } else if !self.ui.ffmpeg_prompted {
+                                // First time this session: offer the one-click download.
+                                self.ui.ffmpeg_prompted = true;
+                                self.ui.show_ffmpeg_missing = true;
+                            } else {
+                                self.toast(ToastKind::Error, e);
+                            }
+                        }
+                    }
+                }
+                BgEvent::FfmpegInstallProgress(p) => {
+                    if let Some(i) = &mut self.ffmpeg_install {
+                        i.progress = p;
+                    }
+                }
+                BgEvent::FfmpegInstalled(r) => {
+                    self.ffmpeg_install = None;
+                    match r {
+                        Ok(dir) => {
+                            self.toast(ToastKind::Success, format!("FFmpeg installed in {}", dir.display()));
+                            // A broken custom location would shadow the new copy.
+                            if self.settings.ffmpeg_path.as_ref().is_some_and(|p| !p.exists()) {
+                                self.settings.ffmpeg_path = None;
+                                self.settings.save(&self.paths);
+                            }
+                            self.detect_ffmpeg();
+                        }
+                        Err(e) => {
+                            self.ui.ffmpeg_install_error = Some(e);
+                            self.ui.show_ffmpeg_missing = true;
                         }
                     }
                 }

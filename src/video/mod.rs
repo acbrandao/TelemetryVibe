@@ -3,6 +3,7 @@
 pub mod decoder;
 pub mod encoder;
 pub mod ffmpeg;
+pub mod ffmpeg_install;
 pub mod frame_cache;
 pub mod probe;
 pub mod proxy;
